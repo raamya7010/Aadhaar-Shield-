@@ -1,104 +1,201 @@
 {% extends "base.html" %}
 
+{% block title %}Verify Aadhaar — AadhaarShield{% endblock %}
+{% block page_title %}Aadhaar Verification Studio{% endblock %}
+{% block page_subtitle %}Submit identity attributes for real-time Verhoeff, duplicate, and AI anomaly scoring{% endblock %}
+
 {% block content %}
+<div class="grid-verify">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <div class="card-title"><i class="fa-solid fa-id-card" style="color:var(--primary);"></i> Identity Submission</div>
+                <div class="card-subtitle">All 12-digit Aadhaar numbers are checked against UIDAI Verhoeff mathematics &amp; identity graphs.</div>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="generateValidSample()">
+                <i class="fa-solid fa-wand-magic-sparkles"></i> Generate Valid ID
+            </button>
+        </div>
 
-<h2 style="
-text-align:center;
-font-size:32px;
-margin-bottom:20px;
-font-weight:600;
-">
-    Aadhaar Fraud Detection System
-</h2>
+        <form method="POST" action="{{ url_for('submit') }}" id="verifyForm">
+            <div class="form-grid">
+                <div class="form-group full">
+                    <label class="form-label" for="name">Full Name *</label>
+                    <input type="text" class="input-control" id="name" name="name" placeholder="e.g., Aarav Sharma" required minlength="2" maxlength="100">
+                </div>
 
-<div style="
-width:450px;
-padding:25px;
-background:white;
-border-radius:10px;
-box-shadow:0px 0px 10px lightgray;
-margin:50px auto;
-">
+                <div class="form-group">
+                    <label class="form-label" for="aadhaar">Aadhaar Number (12 digits) *</label>
+                    <input type="text" class="input-control mono" id="aadhaar" name="aadhaar" maxlength="14" placeholder="12 digits (e.g. {{ sample_valid_aadhaar }})" required oninput="liveCheckAadhaar()">
+                    <div id="verhoeffFeedback" style="margin-top:6px;font-size:12px;color:var(--text-muted);">
+                        Enter 12 digits to run live Verhoeff checksum check.
+                    </div>
+                </div>
 
-<form method="POST" action="/submit">
+                <div class="form-group">
+                    <label class="form-label" for="mobile">Mobile Number (10 digits) *</label>
+                    <input type="text" class="input-control mono" id="mobile" name="mobile" maxlength="10" placeholder="e.g., 9876543210" required>
+                </div>
 
-    <label style="
-    font-size:17px;
-    color:231e1;
-    ">
-        Full Name:
-    </label><br>
+                <div class="form-group">
+                    <label class="form-label" for="email">Email Address (Optional)</label>
+                    <input type="email" class="input-control" id="email" name="email" placeholder="citizen@example.in">
+                </div>
 
-    <input type="text" name="name"
-    style="
-    width:100%;
-    padding:8px;
-    font-size:15px;
-    box-sizing:border-box;
-    "><br><br>
+                <div class="form-group">
+                    <label class="form-label" for="manual_location">City / Region (Optional Fallback)</label>
+                    <select class="select-control" id="manual_location" name="manual_location">
+                        <option value="">Auto-detect via GPS</option>
+                        <option value="New Delhi, Delhi">New Delhi, Delhi</option>
+                        <option value="Bengaluru, Karnataka">Bengaluru, Karnataka</option>
+                        <option value="Mumbai, Maharashtra">Mumbai, Maharashtra</option>
+                        <option value="Chennai, Tamil Nadu">Chennai, Tamil Nadu</option>
+                        <option value="Hyderabad, Telangana">Hyderabad, Telangana</option>
+                        <option value="Kolkata, West Bengal">Kolkata, West Bengal</option>
+                        <option value="Pune, Maharashtra">Pune, Maharashtra</option>
+                    </select>
+                </div>
 
-    <label style="
-    font-size:17px;
-    color:#231e1e;
-    ">
-        Aadhaar Number:
-    </label><br>
+                <div class="form-group full">
+                    <label class="form-label" for="address">Residential Address (Optional)</label>
+                    <input type="text" class="input-control" id="address" name="address" placeholder="Street, Locality, City" maxlength="250">
+                </div>
+            </div>
 
-    <input type="text" name="aadhaar" maxlength="12"
-    style="
-    width:100%;
-    padding:8px;
-    font-size:15px;
-    box-sizing:border-box;
-    "><br><br>
+            <input type="hidden" name="latitude" id="latitude">
+            <input type="hidden" name="longitude" id="longitude">
 
-    <label style="
-    font-size:17px;
-    color:231e1;
-    ">
-        Mobile Number:
-    </label><br>
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:10px;padding-top:14px;border-top:1px solid var(--border-color);">
+                <div id="geoStatus" style="font-size:12.5px;color:var(--text-muted);">
+                    <i class="fa-solid fa-location-crosshairs"></i> Checking browser geolocation...
+                </div>
+                <div style="display:flex;gap:10px;">
+                    <button type="reset" class="btn btn-secondary" onclick="resetFeedback()">Clear</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa-solid fa-shield-halved"></i> Run Fraud Scan
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
 
-    <input type="text" name="mobile" maxlength="10"
-    style="
-    width:100%;
-    padding:8px;
-    font-size:15px;
-    box-sizing:border-box;
-    "><br><br>
+    <div>
+        <div class="card">
+            <div class="card-header">
+                <div class="card-title"><i class="fa-solid fa-flask" style="color:var(--indigo);"></i> Quick Test Presets</div>
+            </div>
+            <p style="font-size:13px;color:var(--text-secondary);margin-bottom:14px;">
+                Test how the AI Fraud Engine evaluates legitimate vs. high-risk submissions:
+            </p>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+                <button type="button" class="btn btn-secondary" style="justify-content:flex-start;" onclick="fillPreset('valid')">
+                    <span class="badge badge-safe">Safe</span>
+                    <span>Valid Verhoeff ID &amp; Clean Mobile</span>
+                </button>
+                <button type="button" class="btn btn-secondary" style="justify-content:flex-start;" onclick="fillPreset('synthetic')">
+                    <span class="badge badge-fraud">Fraud</span>
+                    <span>Synthetic Prefix (123...) &amp; Bad Checksum</span>
+                </button>
+                <button type="button" class="btn btn-secondary" style="justify-content:flex-start;" onclick="fillPreset('repeat')">
+                    <span class="badge badge-fraud">Fraud</span>
+                    <span>Repeated Digits (9999...) &amp; Bad Mobile</span>
+                </button>
+            </div>
+        </div>
 
-    <input type="hidden" name="latitude" id="latitude">
-    <input type="hidden" name="longitude" id="longitude">
-
-    <button type="submit"
-    style="
-    background:#3498db;
-    color:white;
-    padding:12px 25px;
-    font-size:16px;
-    border:none;
-    border-radius:5px;
-    cursor:pointer;
-    ">
-        Submit
-    </button>
-
-</form>
-
+        <div class="card">
+            <div class="card-header">
+                <div class="card-title"><i class="fa-solid fa-microchip" style="color:var(--emerald);"></i> Active Detection Signals</div>
+            </div>
+            <ul style="list-style:none;display:flex;flex-direction:column;gap:10px;font-size:13px;color:var(--text-secondary);">
+                <li><i class="fa-solid fa-check" style="color:var(--emerald);margin-right:8px;"></i> UIDAI Verhoeff D5 Checksum Validation</li>
+                <li><i class="fa-solid fa-check" style="color:var(--emerald);margin-right:8px;"></i> Duplicate Aadhaar &amp; Identity Mismatch</li>
+                <li><i class="fa-solid fa-check" style="color:var(--emerald);margin-right:8px;"></i> Multi-Aadhaar Mobile Number Reuse</li>
+                <li><i class="fa-solid fa-check" style="color:var(--emerald);margin-right:8px;"></i> Reserved Prefix (0/1) &amp; Shannon Entropy</li>
+                <li><i class="fa-solid fa-check" style="color:var(--emerald);margin-right:8px;"></i> Haversine Impossible-Travel Geo Check</li>
+            </ul>
+        </div>
+    </div>
 </div>
+{% endblock %}
 
+{% block extra_scripts %}
 <script>
+const sampleValid = "{{ sample_valid_aadhaar }}";
+
+function liveCheckAadhaar() {
+    const raw = document.getElementById("aadhaar").value.replace(/[\s-]/g, "");
+    const fb = document.getElementById("verhoeffFeedback");
+    if (raw.length < 12) {
+        fb.innerHTML = `<span style="color:#64748b;">${raw.length}/12 digits entered</span>`;
+        return;
+    }
+    fetch(`/api/verhoeff-check?aadhaar=${encodeURIComponent(raw)}`)
+        .then(r => r.json())
+        .then(data => {
+            if (!data.format_valid) {
+                fb.innerHTML = `<span style="color:#dc2626;"><i class="fa-solid fa-circle-xmark"></i> Must be 12 numeric digits</span>`;
+            } else if (data.verhoeff_valid && data.prefix_valid) {
+                fb.innerHTML = `<span style="color:#059669;"><i class="fa-solid fa-circle-check"></i> Valid UIDAI Verhoeff checksum (${data.masked})</span>`;
+            } else if (!data.verhoeff_valid) {
+                fb.innerHTML = `<span style="color:#dc2626;"><i class="fa-solid fa-triangle-exclamation"></i> Invalid Verhoeff checksum — will flag high risk</span>`;
+            } else {
+                fb.innerHTML = `<span style="color:#d97706;"><i class="fa-solid fa-triangle-exclamation"></i> Reserved starting digit (0 or 1)</span>`;
+            }
+        })
+        .catch(() => {});
+}
+
+function generateValidSample() {
+    fetch("/api/generate-sample-aadhaar")
+        .then(r => r.json())
+        .then(data => {
+            document.getElementById("aadhaar").value = data.aadhaar;
+            liveCheckAadhaar();
+        });
+}
+
+function fillPreset(type) {
+    if (type === "valid") {
+        document.getElementById("name").value = "Kavya Krishnan";
+        document.getElementById("aadhaar").value = sampleValid;
+        document.getElementById("mobile").value = "9820112233";
+        document.getElementById("email").value = "kavya.k@example.in";
+        document.getElementById("manual_location").value = "Bengaluru, Karnataka";
+    } else if (type === "synthetic") {
+        document.getElementById("name").value = "Test Synthetic User";
+        document.getElementById("aadhaar").value = "123456789012";
+        document.getElementById("mobile").value = "9876501234";
+        document.getElementById("email").value = "synthetic@example.in";
+        document.getElementById("manual_location").value = "New Delhi, Delhi";
+    } else {
+        document.getElementById("name").value = "Suspicious Pattern";
+        document.getElementById("aadhaar").value = "999999999999";
+        document.getElementById("mobile").value = "1234567890";
+        document.getElementById("email").value = "pattern@example.in";
+        document.getElementById("manual_location").value = "Mumbai, Maharashtra";
+    }
+    liveCheckAadhaar();
+}
+
+function resetFeedback() {
+    document.getElementById("verhoeffFeedback").innerHTML = "Enter 12 digits to run live Verhoeff checksum check.";
+}
+
 if (navigator.geolocation) {
     navigator.geolocation.getCurrentPosition(
-        function(position) {
-            document.getElementById("latitude").value = position.coords.latitude;
-            document.getElementById("longitude").value = position.coords.longitude;
+        (pos) => {
+            document.getElementById("latitude").value = pos.coords.latitude.toFixed(6);
+            document.getElementById("longitude").value = pos.coords.longitude.toFixed(6);
+            document.getElementById("geoStatus").innerHTML =
+                `<span style="color:#059669;"><i class="fa-solid fa-location-dot"></i> GPS locked (${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)})</span>`;
         },
-        function(error) {
-            alert("Please allow location access.");
-        }
+        () => {
+            document.getElementById("geoStatus").innerHTML =
+                `<span style="color:#64748b;"><i class="fa-solid fa-location-crosshairs"></i> GPS unavailable — using fallback city or IP telemetry</span>`;
+        },
+        { timeout: 4000 }
     );
 }
 </script>
-
 {% endblock %}

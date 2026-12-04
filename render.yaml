@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: aadhaarshield
+    runtime: python
+    plan: free
+    buildCommand: pip install -r Backend/requirements.txt
+    startCommand: gunicorn --chdir Backend app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.6
+      - key: SECRET_KEY
+        generateValue: true
+      - key: SEED_DEMO_DATA
+        value: "true"
+      - key: ENABLE_EXTERNAL_GEOCODE
+        value: "true"

@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block title %}Reports & Audit — AadhaarShield{% endblock %}
+{% block page_title %}Compliance Reports &amp; System Audit Trail{% endblock %}
+{% block page_subtitle %}Generate formal fraud assessment snapshots, export CSV datasets, and review security audit logs{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title"><i class="fa-solid fa-file-circle-plus" style="color:var(--primary);"></i> Generate Compliance Report</div>
+        </div>
+        <form method="POST" action="{{ url_for('generate_report') }}">
+            <div class="form-group">
+                <label class="form-label" for="report_title">Report Title (Optional)</label>
+                <input type="text" id="report_title" name="report_title" class="input-control" placeholder="e.g., Weekly UIDAI Fraud Review">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="report_type">Report Type</label>
+                <select id="report_type" name="report_type" class="select-control">
+                    <option value="Fraud Summary">Fraud Summary</option>
+                    <option value="High-Risk Audit">High-Risk Audit</option>
+                    <option value="Compliance Export">Compliance Export</option>
+                </select>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fa-solid fa-file-contract"></i> Generate Snapshot
+                </button>
+                <a href="{{ url_for('export') }}" class="btn btn-success">
+                    <i class="fa-solid fa-download"></i> Export All CSV
+                </a>
+                <a href="{{ url_for('export', status='Fraud') }}" class="btn btn-danger">
+                    <i class="fa-solid fa-download"></i> Export Fraud CSV
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title"><i class="fa-solid fa-folder-tree" style="color:var(--indigo);"></i> Generated Reports ({{ reports|length }})</div>
+        </div>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Title &amp; Type</th>
+                        <th>Scanned / Flagged</th>
+                        <th>By</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in reports %}
+                    <tr>
+                        <td class="mono">#R-{{ r.id }}</td>
+                        <td>
+                            <strong>{{ r.report_title }}</strong>
+                            <div style="font-size:11.5px;color:var(--text-muted);">{{ r.report_type }} • {{ r.generated_date }}</div>
+                        </td>
+                        <td>{{ r.total_records }} / <span style="color:var(--danger);font-weight:600;">{{ r.fraud_count }}</span></td>
+                        <td>{{ r.generated_by }}</td>
+                        <td>
+                            <a href="{{ url_for('view_report', report_id=r.id) }}" class="btn btn-secondary btn-sm">
+                                <i class="fa-solid fa-print"></i> View
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <div class="card-title"><i class="fa-solid fa-clock-rotate-left" style="color:var(--emerald);"></i> Recent Security Audit Trail</div>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Timestamp</th>
+                    <th>Actor</th>
+                    <th>Action</th>
+                    <th>Target</th>
+                    <th>Details</th>
+                    <th>IP</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in audit_logs %}
+                <tr>
+                    <td style="font-size:12px;white-space:nowrap;">{{ log.created_at }}</td>
+                    <td><strong>{{ log.actor }}</strong></td>
+                    <td><span class="badge badge-info">{{ log.action }}</span></td>
+                    <td class="mono" style="font-size:12px;">{{ log.target }}</td>
+                    <td style="font-size:12.5px;color:var(--text-secondary);">{{ log.details }}</td>
+                    <td class="mono" style="font-size:12px;">{{ log.ip_address }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

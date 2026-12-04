@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block title %}Batch CSV Scan — AadhaarShield{% endblock %}
+{% block page_title %}Batch Aadhaar CSV Scanner{% endblock %}
+{% block page_subtitle %}Bulk verify up to 100 identity records in one pass with automated alert generation{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title"><i class="fa-solid fa-file-csv" style="color:var(--primary);"></i> Upload CSV File</div>
+            <a href="{{ url_for('batch_sample_csv') }}" class="btn btn-secondary btn-sm">
+                <i class="fa-solid fa-download"></i> Sample Template
+            </a>
+        </div>
+        <p style="font-size:13.5px;color:var(--text-secondary);margin-bottom:16px;">
+            CSV columns supported: <code>name, aadhaar, mobile, email, address, location</code>. Maximum 100 rows per scan.
+        </p>
+
+        <form method="POST" action="{{ url_for('batch_verify') }}" enctype="multipart/form-data">
+            <div class="form-group">
+                <label class="form-label" for="csv_file">Select CSV File</label>
+                <input type="file" id="csv_file" name="csv_file" accept=".csv,text/csv" class="input-control" required>
+            </div>
+            <button type="submit" class="btn btn-primary">
+                <i class="fa-solid fa-play"></i> Run Batch Scan
+            </button>
+        </form>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title"><i class="fa-solid fa-bolt" style="color:var(--amber);"></i> Instant Demo Batch</div>
+        </div>
+        <p style="font-size:13.5px;color:var(--text-secondary);margin-bottom:18px;">
+            Don't have a CSV file handy? Run a built-in 4-record sample batch containing both valid UIDAI Verhoeff records and synthetic fraud patterns.
+        </p>
+        <form method="POST" action="{{ url_for('batch_verify') }}">
+            <input type="hidden" name="use_sample" value="1">
+            <button type="submit" class="btn btn-secondary">
+                <i class="fa-solid fa-flask"></i> Execute Sample Batch (4 Records)
+            </button>
+        </form>
+    </div>
+</div>
+
+{% if summary %}
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-icon kpi-blue"><i class="fa-solid fa-list-check"></i></div>
+        <div class="kpi-body"><span>Rows Processed</span><strong>{{ summary.total }}</strong></div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-icon kpi-green"><i class="fa-solid fa-shield-check"></i></div>
+        <div class="kpi-body"><span>Safe</span><strong>{{ summary.safe }}</strong></div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-icon kpi-amber"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        <div class="kpi-body"><span>Suspicious</span><strong>{{ summary.suspicious }}</strong></div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-icon kpi-red"><i class="fa-solid fa-ban"></i></div>
+        <div class="kpi-body"><span>Fraud / Skipped</span><strong>{{ summary.fraud + summary.skipped }}</strong></div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <div class="card-title"><i class="fa-solid fa-table"></i> Batch Scan Results</div>
+        <a href="{{ url_for('dashboard') }}" class="btn btn-primary btn-sm">Open Dashboard</a>
+    </div>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Row</th>
+                    <th>Name</th>
+                    <th>Masked Aadhaar</th>
+                    <th>Risk Score</th>
+                    <th>Status</th>
+                    <th>Primary Signal</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in batch_results %}
+                <tr>
+                    <td>#{{ item.row }}</td>
+                    <td><strong>{{ item.name }}</strong></td>
+                    <td class="mono">{{ item.masked_aadhaar }}</td>
+                    <td><strong>{{ item.risk_score }}{% if item.risk_score != '-' %}%{% endif %}</strong></td>
+                    <td>
+                        {% if item.status == 'Safe' %}
+                            <span class="badge badge-safe">Safe</span>
+                        {% elif item.status == 'Suspicious' %}
+                            <span class="badge badge-suspicious">Suspicious</span>
+                        {% else %}
+                            <span class="badge badge-fraud">{{ item.status }}</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ item.detail }}</td>
+                    <td>
+                        {% if item.user_id %}
+                        <a href="{{ url_for('result_detail', user_id=item.user_id) }}" class="btn btn-secondary btn-sm">Inspect</a>
+                        {% else %}
+                        —
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

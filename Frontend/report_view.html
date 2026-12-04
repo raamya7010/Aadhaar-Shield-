@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}{{ report.report_title }} — AadhaarShield{% endblock %}
+{% block page_title %}Compliance Report #{{ report.id }}{% endblock %}
+{% block page_subtitle %}{{ report.report_type }} • Generated {{ report.generated_date }} by {{ report.generated_by }}{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <div>
+            <div class="card-title"><i class="fa-solid fa-file-shield" style="color:var(--primary);"></i> {{ report.report_title }}</div>
+            <div class="card-subtitle">Type: {{ report.report_type }} • Generated: {{ report.generated_date }}</div>
+        </div>
+        <div class="no-print" style="display:flex;gap:10px;">
+            <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">
+                <i class="fa-solid fa-print"></i> Print / Save PDF
+            </button>
+            <a href="{{ url_for('reports') }}" class="btn btn-secondary btn-sm">Back to Reports</a>
+        </div>
+    </div>
+
+    <div class="kpi-grid">
+        <div class="kpi-card">
+            <div class="kpi-icon kpi-blue"><i class="fa-solid fa-database"></i></div>
+            <div class="kpi-body"><span>Total Audited</span><strong>{{ report.total_records }}</strong></div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-icon kpi-red"><i class="fa-solid fa-triangle-exclamation"></i></div>
+            <div class="kpi-body"><span>Flagged Cases</span><strong>{{ report.fraud_count }}</strong></div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-icon kpi-green"><i class="fa-solid fa-shield-check"></i></div>
+            <div class="kpi-body"><span>Safe Verified</span><strong>{{ summary.get('safe', report.total_records - report.fraud_count) }}</strong></div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-icon kpi-amber"><i class="fa-solid fa-gauge-high"></i></div>
+            <div class="kpi-body"><span>Average Risk</span><strong>{{ summary.get('avg_risk', 0) }}%</strong></div>
+        </div>
+    </div>
+
+    <h3 style="margin-bottom:12px;font-size:15px;">High-Risk &amp; Suspicious Identity Records</h3>
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Applicant</th>
+                    <th>Masked Aadhaar</th>
+                    <th>Mobile</th>
+                    <th>Risk Score</th>
+                    <th>Status</th>
+                    <th>Location</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if flagged_users %}
+                    {% for u in flagged_users %}
+                    <tr>
+                        <td class="mono">#{{ u.id }}</td>
+                        <td><strong>{{ u.name }}</strong></td>
+                        <td class="mono">{{ u.masked_aadhaar }}</td>
+                        <td class="mono">{{ u.mobile }}</td>
+                        <td><span class="badge badge-{{ u.risk_level|lower }}">{{ u.risk_score }}% ({{ u.risk_level }})</span></td>
+                        <td><span class="badge badge-{{ u.status|lower }}">{{ u.status }}</span></td>
+                        <td>{{ u.location }}</td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr><td colspan="7" style="text-align:center;color:var(--text-muted);">No flagged records found.</td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

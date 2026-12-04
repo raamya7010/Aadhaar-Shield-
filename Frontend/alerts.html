@@ -1,85 +1,126 @@
 {% extends "base.html" %}
 
+{% block title %}Fraud Alerts — AadhaarShield{% endblock %}
+{% block page_title %}SOC Fraud Alert Center{% endblock %}
+{% block page_subtitle %}Triage, investigate, and resolve Critical, High, and Medium risk Aadhaar alerts{% endblock %}
+
 {% block content %}
-<h1>Fraud Alerts</h1>
-<div style="
-background:red;
-color:white;
-padding:15px;
-width:200px;
-border-radius:8px;
-text-align:center;
-margin-bottom:20px;">
-    <h3>High Risk Records</h3>
-    <h2>{{ high_risk|length }}</h2>
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-icon kpi-red"><i class="fa-solid fa-siren-on"></i></div>
+        <div class="kpi-body">
+            <span>Critical / High Active</span>
+            <strong>{{ counts.critical_high }}</strong>
+            <small>Immediate review required</small>
+        </div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-icon kpi-amber"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        <div class="kpi-body">
+            <span>Medium Risk Active</span>
+            <strong>{{ counts.medium }}</strong>
+            <small>Suspicious patterns</small>
+        </div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-icon kpi-blue"><i class="fa-solid fa-folder-open"></i></div>
+        <div class="kpi-body">
+            <span>Open &amp; Investigating</span>
+            <strong>{{ counts.open + counts.investigating }}</strong>
+            <small>{{ counts.open }} Open • {{ counts.investigating }} Investigating</small>
+        </div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-icon kpi-green"><i class="fa-solid fa-circle-check"></i></div>
+        <div class="kpi-body">
+            <span>Resolved Alerts</span>
+            <strong>{{ counts.resolved }}</strong>
+            <small>Total logged: {{ counts.total }}</small>
+        </div>
+    </div>
 </div>
-<h2 style="color:red;">🚨 High Risk Alerts</h2>
 
-{% if high_risk %}
+<div class="card">
+    <div class="card-header">
+        <div class="card-title"><i class="fa-solid fa-filter" style="color:var(--primary);"></i> Filter Alert Queue</div>
+        <form method="GET" action="{{ url_for('alerts') }}" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+            <select name="severity" class="select-control" style="width:auto;">
+                <option value="">All Severities</option>
+                <option value="Critical" {% if filters.severity == 'Critical' %}selected{% endif %}>Critical</option>
+                <option value="High" {% if filters.severity == 'High' %}selected{% endif %}>High</option>
+                <option value="Medium" {% if filters.severity == 'Medium' %}selected{% endif %}>Medium</option>
+            </select>
+            <select name="status" class="select-control" style="width:auto;">
+                <option value="">All Statuses</option>
+                <option value="Open" {% if filters.status == 'Open' %}selected{% endif %}>Open</option>
+                <option value="Investigating" {% if filters.status == 'Investigating' %}selected{% endif %}>Investigating</option>
+                <option value="Resolved" {% if filters.status == 'Resolved' %}selected{% endif %}>Resolved</option>
+                <option value="Dismissed" {% if filters.status == 'Dismissed' %}selected{% endif %}>Dismissed</option>
+            </select>
+            <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+            {% if filters.severity or filters.status %}
+            <a href="{{ url_for('alerts') }}" class="btn btn-secondary btn-sm">Reset</a>
+            {% endif %}
+        </form>
+    </div>
 
-<table border="1" cellpadding="10" cellspacing="0">
-
-<tr style="background:#2c3e50; color:white;">
-    <th>ID</th>
-    <th>Name</th>
-    <th>Aadhaar</th>
-    <th>Risk Score</th>
-</tr>
-
-    {% for user in high_risk %}
-    <tr>
-        <td>{{ user[0] }}</td>
-        <td>{{ user[1] }}</td>
-        <td>{{ user[2] }}</td>
-        <td style="color:red;">{{ user[5] }}%</td>
-    </tr>
-    {% endfor %}
-</table>
-
-{% else %}
-
-<p style="color:red;"><b>No High Risk Records Found</b></p>
-
-{% endif %}
-
-<br><br>
-<div style="
-background:orange;
-color:white;
-padding:15px;
-width:200px;
-border-radius:8px;
-text-align:center;
-margin-bottom:20px;">
-    <h3>Medium Risk Records</h3>
-    <h2>{{ medium_risk|length }}</h2>
+    {% if alerts %}
+    <div class="table-wrap">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Alert ID</th>
+                    <th>Severity</th>
+                    <th>Applicant &amp; ID</th>
+                    <th>Alert Message</th>
+                    <th>Risk</th>
+                    <th>Status</th>
+                    <th>Resolution Workflow</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in alerts %}
+                <tr>
+                    <td class="mono">#ALT-{{ a.id }}</td>
+                    <td><span class="badge badge-{{ a.severity|lower }}">{{ a.severity }}</span></td>
+                    <td>
+                        <strong>{{ a.name }}</strong>
+                        <div class="mono" style="font-size:12px;color:var(--text-muted);">{{ a.masked_aadhaar }}</div>
+                        <div style="font-size:11.5px;color:var(--text-muted);">{{ a.location }}</div>
+                    </td>
+                    <td style="max-width:300px;">
+                        <div style="font-size:13px;font-weight:500;">{{ a.alert_message }}</div>
+                        <div style="font-size:11.5px;color:var(--text-muted);margin-top:3px;">
+                            Raised: {{ a.alert_date }}{% if a.resolution_notes %} • Note: {{ a.resolution_notes }}{% endif %}
+                        </div>
+                    </td>
+                    <td><strong>{{ a.risk_score }}%</strong></td>
+                    <td><span class="badge badge-{{ a.alert_status|lower }}">{{ a.alert_status }}</span></td>
+                    <td>
+                        <form method="POST" action="{{ url_for('update_alert', alert_id=a.id) }}" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                            <select name="alert_status" class="select-control" style="width:130px;padding:6px 8px;font-size:12.5px;">
+                                <option value="Open" {% if a.alert_status == 'Open' %}selected{% endif %}>Open</option>
+                                <option value="Investigating" {% if a.alert_status == 'Investigating' %}selected{% endif %}>Investigating</option>
+                                <option value="Resolved" {% if a.alert_status == 'Resolved' %}selected{% endif %}>Resolved</option>
+                                <option value="Dismissed" {% if a.alert_status == 'Dismissed' %}selected{% endif %}>Dismissed</option>
+                            </select>
+                            <input type="text" name="resolution_notes" value="{{ a.resolution_notes }}" placeholder="Add note..." class="input-control" style="width:140px;padding:6px 8px;font-size:12.5px;">
+                            <button type="submit" class="btn btn-primary btn-sm">Update</button>
+                            <a href="{{ url_for('result_detail', user_id=a.user_id) }}" class="btn btn-secondary btn-sm" title="Inspect Record">
+                                <i class="fa-solid fa-eye"></i>
+                            </a>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div style="text-align:center;padding:42px;color:var(--text-muted);">
+        <i class="fa-solid fa-shield-check" style="font-size:32px;color:var(--emerald);margin-bottom:10px;display:block;"></i>
+        No alerts match the selected criteria.
+    </div>
+    {% endif %}
 </div>
-<h2 style="color:orange;">⚠️ Medium Risk Alerts</h2>
-
-{% if medium_risk %}
-
-<table border="1" cellpadding="10" cellspacing="0">
-<tr style="background:#2c3e50; color:white;">
-        <th>ID</th>
-        <th>Name</th>
-        <th>Aadhaar</th>
-        <th>Risk Score</th>
-</tr>
-
-    {% for user in medium_risk %}
-    <tr>
-        <td>{{ user[0] }}</td>
-        <td>{{ user[1] }}</td>
-        <td>{{ user[2] }}</td>
-        <td style="color:orange;">{{ user[5] }}%</td>
-    </tr>
-    {% endfor %}
-</table>
-
-{% else %}
-
-<p style="color:orange;"><b>No Medium Risk Records Found</b></p>
-
-{% endif %}
-
 {% endblock %}

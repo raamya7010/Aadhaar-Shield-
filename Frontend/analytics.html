@@ -1,63 +1,183 @@
 {% extends "base.html" %}
 
+{% block title %}Analytics — AadhaarShield{% endblock %}
+{% block page_title %}AI Fraud Analytics &amp; Threat Intelligence{% endblock %}
+{% block page_subtitle %}Visual breakdown of verification outcomes, triggered fraud vectors, and regional risk hotspots{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+{% endblock %}
+
 {% block content %}
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-icon kpi-green"><i class="fa-solid fa-shield-check"></i></div>
+        <div class="kpi-body">
+            <span>Safe Verifications</span>
+            <strong>{{ analytics.safe }}</strong>
+            <small>Clean Verhoeff &amp; identity match</small>
+        </div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-icon kpi-amber"><i class="fa-solid fa-circle-exclamation"></i></div>
+        <div class="kpi-body">
+            <span>Suspicious Cases</span>
+            <strong>{{ analytics.suspicious }}</strong>
+            <small>Medium-risk anomalies</small>
+        </div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-icon kpi-red"><i class="fa-solid fa-skull-crossbones"></i></div>
+        <div class="kpi-body">
+            <span>Confirmed / High Fraud</span>
+            <strong>{{ analytics.fraud }}</strong>
+            <small>Avg Score: {{ analytics.avg_risk }}%</small>
+        </div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-icon kpi-indigo"><i class="fa-solid fa-fingerprint"></i></div>
+        <div class="kpi-body">
+            <span>Verhoeff Pass / Fail</span>
+            <strong>{{ analytics.verhoeff_pass }} / {{ analytics.verhoeff_fail }}</strong>
+            <small>UIDAI checksum integrity</small>
+        </div>
+    </div>
+</div>
 
-<h1>Analytics Dashboard</h1>
-
-<div style="display:flex; gap:20px; margin-bottom:20px;">
-
-    <div style="
-    background:green;
-    color:white;
-    padding:20px;
-    border-radius:10px;
-    width:180px;
-    text-align:center;">
-        <h3>Safe Users</h3>
-        <h2>{{ safe }}</h2>
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title"><i class="fa-solid fa-chart-area" style="color:var(--primary);"></i> Verification Activity Trend</div>
+        </div>
+        <div style="height:290px;">
+            <canvas id="trendChart"></canvas>
+        </div>
     </div>
 
-    <div style="
-    background:red;
-    color:white;
-    padding:20px;
-    border-radius:10px;
-    width:180px;
-    text-align:center;">
-        <h3>Fraud Users</h3>
-        <h2>{{ fraud }}</h2>
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title"><i class="fa-solid fa-chart-pie" style="color:var(--indigo);"></i> Risk Severity Distribution</div>
+        </div>
+        <div style="height:290px;">
+            <canvas id="riskDonutChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title"><i class="fa-solid fa-bolt" style="color:var(--danger);"></i> Top Triggered Fraud Signals</div>
+        </div>
+        <div style="height:280px;">
+            <canvas id="rulesChart"></canvas>
+        </div>
     </div>
 
+    <div class="card">
+        <div class="card-header">
+            <div class="card-title"><i class="fa-solid fa-map-location-dot" style="color:var(--amber);"></i> Regional Risk Hotspots</div>
+        </div>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Location / City</th>
+                        <th>Total Scans</th>
+                        <th>Flagged</th>
+                        <th>Risk Share</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if analytics.top_locations %}
+                        {% for loc in analytics.top_locations %}
+                        <tr>
+                            <td><strong>{{ loc.location }}</strong></td>
+                            <td>{{ loc.total }}</td>
+                            <td><span class="badge {% if loc.flagged > 0 %}badge-fraud{% else %}badge-safe{% endif %}">{{ loc.flagged }}</span></td>
+                            <td>{{ ((loc.flagged / loc.total) * 100)|round(1) if loc.total > 0 else 0 }}%</td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr><td colspan="4" style="text-align:center;color:var(--text-muted);">No location data available yet.</td></tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
 </div>
-<hr>
+{% endblock %}
 
-<div style="height:400px; width:100%;">
-    <canvas id="myChart"></canvas>
-</div>
-
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
+{% block extra_scripts %}
 <script>
-new Chart(document.getElementById("myChart"), {
-    type: 'bar',
+const analyticsData = {{ analytics|tojson }};
+
+new Chart(document.getElementById("trendChart"), {
+    type: "bar",
     data: {
-        labels: ["Safe", "Fraud"],
+        labels: analyticsData.trend_labels,
+        datasets: [
+            {
+                label: "Safe",
+                data: analyticsData.trend_safe,
+                backgroundColor: "#10b981",
+                borderRadius: 6
+            },
+            {
+                label: "Flagged / Fraud",
+                data: analyticsData.trend_flagged,
+                backgroundColor: "#ef4444",
+                borderRadius: 6
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+    }
+});
+
+new Chart(document.getElementById("riskDonutChart"), {
+    type: "doughnut",
+    data: {
+        labels: ["Low", "Medium", "High", "Critical"],
         datasets: [{
-            label: "Users Count",
-            data: [{{ safe }}, {{ fraud }}],
-            backgroundColor: ["green", "red"]
+            data: [
+                analyticsData.risk_dist.Low,
+                analyticsData.risk_dist.Medium,
+                analyticsData.risk_dist.High,
+                analyticsData.risk_dist.Critical
+            ],
+            backgroundColor: ["#10b981", "#f59e0b", "#ef4444", "#991b1b"],
+            borderWidth: 2
         }]
     },
     options: {
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-        legend: {
-            display: false
-        }
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "62%"
     }
-}
+});
+
+new Chart(document.getElementById("rulesChart"), {
+    type: "bar",
+    data: {
+        labels: analyticsData.rule_labels.length ? analyticsData.rule_labels : ["No Fraud Signals Triggered"],
+        datasets: [{
+            label: "Occurrences",
+            data: analyticsData.rule_values.length ? analyticsData.rule_values : [0],
+            backgroundColor: "#4f46e5",
+            borderRadius: 6
+        }]
+    },
+    options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
+    }
 });
 </script>
-
 {% endblock %}

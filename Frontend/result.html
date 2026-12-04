@@ -1,80 +1,142 @@
 {% extends "base.html" %}
 
+{% block title %}Verification Result — AadhaarShield{% endblock %}
+{% block page_title %}Fraud Analysis Receipt{% endblock %}
+{% block page_subtitle %}Explainable risk score breakdown, Verhoeff audit, and identity telemetry{% endblock %}
+
 {% block content %}
-
-<h2 style="text-align:center;">
-    Fraud Analysis Result
-</h2>
-
-<p style="text-align:center;">
-    Submitted user details and fraud analysis result will be shown here.
-</p>
-
-<hr>
-
-{% if result %}
-
-<div style="
-background:white;
-padding:20px;
-border-radius:10px;
-box-shadow:0px 0px 10px lightgray;
-width:450px;
-margin:60px auto;
-">
-
-    <h3>Analysis Result</h3>
-
-    <p><b>Name:</b> {{ result[0] }}</p>
-
-    <p><b>Aadhaar:</b> {{ result[1] }}</p>
-
-    <p><b>Mobile:</b> {{ result[2] }}</p>
-
-    <p><b>Status:</b></p>
-
-    {% if result[3] == "Fraud" %}
-
-    <div style="
-    background:#ffe6e6;
-    padding:10px;
-    border-radius:8px;
-    ">
-        <span style="
-        color:red;
-        font-size:22px;
-        font-weight:bold;
-        ">
-            🔴 Fraud Detected
-        </span>
+{% if record %}
+<div class="card">
+    <div class="card-header">
+        <div>
+            <div class="card-title">
+                <i class="fa-solid fa-file-shield" style="color:var(--primary);"></i>
+                Verification Record #{{ record.id }}
+            </div>
+            <div class="card-subtitle">Scanned on {{ record.time }} • IP {{ record.ip_address }}</div>
+        </div>
+        <div class="no-print" style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="window.print()">
+                <i class="fa-solid fa-print"></i> Print Receipt
+            </button>
+            <a href="{{ url_for('index') }}" class="btn btn-secondary btn-sm">
+                <i class="fa-solid fa-plus"></i> New Verification
+            </a>
+            <a href="{{ url_for('dashboard') }}" class="btn btn-primary btn-sm">
+                <i class="fa-solid fa-table-columns"></i> Dashboard
+            </a>
+        </div>
     </div>
 
-    {% else %}
+    <div class="grid-2" style="align-items:stretch;">
+        <div style="background:var(--bg-subtle);border:1px solid var(--border-color);border-radius:14px;padding:20px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+                <span style="font-size:13px;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Identity Attributes</span>
+                <span class="badge badge-{{ record.status|lower }}">{{ record.status }}</span>
+            </div>
 
-    <div style="
-    background:#e8ffe8;
-    padding:10px;
-    border-radius:8px;
-    ">
-        <span style="
-        color:green;
-        font-size:22px;
-        font-weight:bold;
-        ">
-            🟢 Safe User
-        </span>
+            <div style="display:grid;grid-template-columns:130px 1fr;gap:10px 12px;font-size:14px;">
+                <span style="color:var(--text-muted);">Full Name</span>
+                <strong>{{ record.name }}</strong>
+
+                <span style="color:var(--text-muted);">Masked Aadhaar</span>
+                <span class="mono"><strong>{{ record.masked_aadhaar }}</strong></span>
+
+                <span style="color:var(--text-muted);">Mobile</span>
+                <span class="mono">{{ record.mobile }}</span>
+
+                <span style="color:var(--text-muted);">Email</span>
+                <span>{{ record.email or '—' }}</span>
+
+                <span style="color:var(--text-muted);">Location</span>
+                <span>
+                    {{ record.location }}
+                    {% if record.latitude and record.longitude %}
+                    <a href="https://www.google.com/maps/search/?api=1&query={{ record.latitude }},{{ record.longitude }}" target="_blank" style="margin-left:6px;color:var(--primary);text-decoration:none;">
+                        <i class="fa-solid fa-map-pin"></i> Map
+                    </a>
+                    {% endif %}
+                </span>
+
+                <span style="color:var(--text-muted);">Verhoeff Check</span>
+                <span>
+                    {% if record.verhoeff_valid == 1 %}
+                    <span class="badge badge-safe"><i class="fa-solid fa-check"></i> Valid Checksum</span>
+                    {% else %}
+                    <span class="badge badge-fraud"><i class="fa-solid fa-xmark"></i> Failed Checksum</span>
+                    {% endif %}
+                </span>
+
+                <span style="color:var(--text-muted);">Review Status</span>
+                <span><span class="badge badge-info">{{ record.review_status }}</span></span>
+            </div>
+        </div>
+
+        <div style="background:var(--bg-subtle);border:1px solid var(--border-color);border-radius:14px;padding:20px;display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                    <span style="font-size:13px;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Composite AI Risk Score</span>
+                    <span class="badge badge-{{ record.risk_level|lower }}">{{ record.risk_level }} Risk</span>
+                </div>
+
+                <div style="display:flex;align-items:baseline;gap:10px;margin:10px 0;">
+                    <strong style="font-size:44px;line-height:1;color:{% if record.risk_score >= 55 %}#dc2626{% elif record.risk_score >= 25 %}#d97706{% else %}#059669{% endif %};">
+                        {{ record.risk_score }}%
+                    </strong>
+                    <span style="font-size:13px;color:var(--text-muted);">AI Confidence: <strong>{{ record.ai_confidence }}%</strong></span>
+                </div>
+
+                <div style="height:10px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin:14px 0;">
+                    <div style="height:100%;width:{{ record.risk_score }}%;background:{% if record.risk_score >= 55 %}#dc2626{% elif record.risk_score >= 25 %}#f59e0b{% else %}#10b981{% endif %};border-radius:999px;"></div>
+                </div>
+                <div style="font-size:12.5px;color:var(--text-secondary);">
+                    Behavioral Anomaly Index: <strong class="mono">{{ record.anomaly_score }}</strong>
+                </div>
+            </div>
+
+            <form method="POST" action="{{ url_for('review_record', user_id=record.id) }}" class="no-print" style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="submit" name="review_status" value="Verified" class="btn btn-success btn-sm">
+                    <i class="fa-solid fa-check"></i> Mark Verified
+                </button>
+                <button type="submit" name="review_status" value="Flagged" class="btn btn-danger btn-sm">
+                    <i class="fa-solid fa-flag"></i> Flag Case
+                </button>
+                <button type="submit" name="review_status" value="Cleared" class="btn btn-secondary btn-sm">
+                    Clear Anomaly
+                </button>
+            </form>
+        </div>
     </div>
-
-    {% endif %}
-
 </div>
 
+<div class="card">
+    <div class="card-header">
+        <div class="card-title"><i class="fa-solid fa-magnifying-glass-chart" style="color:var(--indigo);"></i> Explainable Risk Factors</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px;">
+        {% for reason in record.reasons %}
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 16px;border:1px solid var(--border-color);border-radius:12px;background:#fff;">
+            <div>
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
+                    <span class="badge badge-{{ reason.severity|lower }}">{{ reason.severity }}</span>
+                    <strong>{{ reason.title }}</strong>
+                    <span class="mono" style="font-size:11.5px;color:var(--text-muted);">{{ reason.code }}</span>
+                </div>
+                <p style="font-size:13px;color:var(--text-secondary);">{{ reason.detail }}</p>
+            </div>
+            <div class="mono" style="font-weight:700;font-size:15px;color:{% if reason.points > 0 %}#dc2626{% else %}#059669{% endif %};white-space:nowrap;">
+                +{{ reason.points }} pts
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
 {% else %}
-
-<p style="text-align:center;">
-    No result found.
-</p>
-
+<div class="card" style="text-align:center;padding:50px 20px;">
+    <i class="fa-solid fa-folder-open" style="font-size:40px;color:var(--text-muted);margin-bottom:14px;"></i>
+    <h3 style="margin-bottom:8px;">No Verification Results Yet</h3>
+    <p style="color:var(--text-muted);margin-bottom:18px;">Submit an Aadhaar record in the Verification Studio to inspect AI risk scoring.</p>
+    <a href="{{ url_for('index') }}" class="btn btn-primary">Go to Verification Studio</a>
+</div>
 {% endif %}
-
 {% endblock %}
